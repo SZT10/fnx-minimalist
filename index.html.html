@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nivelamento</title>
+
+<!-- Ícone minimalista -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>
+<rect width='100' height='100' fill='black'/>
+<text x='50%' y='55%' font-size='55' text-anchor='middle' fill='white' font-family='Arial'>N</text>
+</svg>">
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+}
+
+body{
+    background:#f2f2f2;
+    color:#111;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+}
+
+main{
+    flex:1;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    padding:20px;
+}
+
+#container{
+    width:100%;
+    max-width:1100px;
+    background:white;
+    padding:50px;
+    border-radius:8px;
+    display:flex;
+    flex-direction:column;
+    min-height:650px;
+}
+
+header{
+    text-align:center;
+    margin-bottom:30px;
+}
+
+header h1{
+    font-weight:500;
+    letter-spacing:6px;
+    font-size:20px;
+}
+
+.topBar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:30px;
+    flex-wrap:wrap;
+    gap:15px;
+}
+
+#chrono{
+    font-size:14px;
+    letter-spacing:2px;
+}
+
+#metaConfig{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    letter-spacing:2px;
+    font-size:13px;
+}
+
+#metaInput{
+    width:80px;
+    height:38px;
+    text-align:center;
+    border:1px solid #222;
+    font-size:14px;
+}
+
+#startBtn{
+    width:80px;
+    height:38px;
+    border:1px solid #222;
+    background:transparent;
+    cursor:pointer;
+    font-size:12px;
+    letter-spacing:1px;
+    transition:0.2s;
+}
+
+#startBtn:hover{
+    background:#111;
+    color:white;
+}
+
+#questionBox{
+    flex:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:28px;
+    text-align:center;
+}
+
+#controls{
+    display:flex;
+    justify-content:center;
+    gap:20px;
+    flex-wrap:wrap;
+    margin-top:30px;
+}
+
+button{
+    padding:12px 24px;
+    border:1px solid #222;
+    background:transparent;
+    cursor:pointer;
+    font-size:13px;
+    letter-spacing:1px;
+    transition:0.2s;
+}
+
+button:hover{
+    background:#111;
+    color:white;
+}
+
+/* RESULTADO */
+
+#result{
+    position:fixed;
+    inset:0;
+    background:white;
+    padding:40px;
+    display:none;
+    flex-direction:column;
+    overflow:auto;
+}
+
+#stats{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:25px;
+    font-size:14px;
+}
+
+.statBlock{
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+}
+
+.statTitle{
+    font-size:11px;
+    letter-spacing:2px;
+    opacity:0.6;
+}
+
+.statValue{
+    font-size:20px;
+}
+
+/* HISTÓRICO */
+
+#historyLegend{
+    display:flex;
+    gap:20px;
+    margin-top:20px;
+    font-size:12px;
+    letter-spacing:1px;
+}
+
+.legendItem{
+    display:flex;
+    align-items:center;
+    gap:6px;
+}
+
+.legendSquare{
+    width:16px;
+    height:16px;
+    border:1px solid #222;
+}
+
+.legendCorrect{ background:#111; }
+.legendWrong{ background:#bbb; }
+
+#historyResult{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(70px,1fr));
+    gap:15px;
+    margin-top:20px;
+}
+
+.historyCard{
+    border:1px solid #ddd;
+    padding:10px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:6px;
+    border-radius:6px;
+    transition:0.2s;
+}
+
+.historyCard:hover{
+    transform:scale(1.05);
+    border-color:#111;
+}
+
+.historySquare{
+    width:28px;
+    height:28px;
+    border:1px solid #222;
+}
+
+.historySquare.correct{ background:#111; }
+.historySquare.wrong{ background:#bbb; }
+
+.historyIndex{
+    font-size:11px;
+}
+
+.historyTime{
+    font-size:10px;
+    opacity:0.6;
+}
+
+/* FOOTER */
+
+footer{
+    text-align:center;
+    padding:15px;
+    font-size:11px;
+    letter-spacing:2px;
+    opacity:0.6;
+}
+
+/* RESPONSIVO */
+
+@media(max-width:768px){
+
+    #container{
+        padding:30px 20px;
+        min-height:auto;
+    }
+
+    #questionBox{
+        font-size:22px;
+    }
+
+    button{
+        width:100%;
+        max-width:260px;
+    }
+
+    #controls{
+        flex-direction:column;
+        align-items:center;
+    }
+}
+
+</style>
+</head>
+
+<body>
+
+<main>
+<div id="container">
+
+<header>
+<h1>NIVELAMENTO</h1>
+</header>
+
+<div class="topBar">
+<div id="metaConfig">
+META:
+<input id="metaInput" value="4/5">
+<button id="startBtn" onclick="startSession()">INICIAR</button>
+</div>
+<div id="chrono">0s</div>
+</div>
+
+<div id="questionBox">Clique em INICIAR</div>
+
+<div id="controls">
+    <button onclick="answer(true)">CORRETA</button>
+    <button onclick="answer(false)">ERRADA</button>
+    <button onclick="undo()">DESFAZER</button>
+    <button onclick="cancel()">CANCELAR</button>
+</div>
+
+</div>
+</main>
+
+<div id="result">
+<h2 style="letter-spacing:4px;font-weight:500;">NIVELADO</h2>
+<br><br>
+<div id="stats"></div>
+
+<div id="historyLegend">
+    <div class="legendItem">
+        <div class="legendSquare legendCorrect"></div> Acerto
+    </div>
+    <div class="legendItem">
+        <div class="legendSquare legendWrong"></div> Erro
+    </div>
+</div>
+
+<div id="historyResult"></div>
+
+<div style="margin-top:30px;">
+<button onclick="restart()">REINICIAR</button>
+</div>
+</div>
+
+<footer>
+SISTEMA DE NIVELAMENTO — MINIMAL PERFORMANCE
+</footer>
+
+<script>
+let questions=[];
+for(let i=1;i<=1000;i++){
+    questions.push("Questão "+i);
+}
+
+let current=0;
+let questionStart;
+let sessionStart;
+let totalActiveTime=0;
+let historyData=[];
+let A=0;
+let B=0;
+let nivelado=false;
+let chronoInterval;
+let started=false;
+
+function formatTime(ms){
+    let s=Math.floor(ms/1000);
+    let m=Math.floor(s/60);
+    let h=Math.floor(m/60);
+    if(h>0) return h+"h "+(m%60)+"m "+(s%60)+"s";
+    if(m>0) return m+"m "+(s%60)+"s";
+    return s+"s";
+}
+
+function startSession(){
+    if(started) return;
+
+    if(!parseMeta()){
+        alert("Meta inválida. Use formato A/B (ex: 4/5).");
+        return;
+    }
+
+    document.getElementById("metaInput").disabled=true;
+    document.getElementById("startBtn").disabled=true;
+    started=true;
+
+    sessionStart=Date.now();
+    chronoInterval=setInterval(updateChrono,1000);
+    loadQuestion();
+}
+
+function updateChrono(){
+    let elapsed=Date.now()-sessionStart;
+    document.getElementById("chrono").innerText=formatTime(elapsed);
+}
+
+function parseMeta(){
+    let value=document.getElementById("metaInput").value.trim();
+    let parts=value.split("/");
+    if(parts.length!==2) return false;
+
+    let a=parseInt(parts[0]);
+    let b=parseInt(parts[1]);
+
+    if(isNaN(a)||isNaN(b)||a<=0||b<=0||a>b) return false;
+
+    A=a;
+    B=b;
+    return true;
+}
+
+function loadQuestion(){
+    questionStart=Date.now();
+    document.getElementById("questionBox").innerText=
+        "Q"+(current+1)+" — "+questions[current];
+}
+
+function answer(correct){
+    if(!started) return;
+
+    let duration=Date.now()-questionStart;
+    totalActiveTime+=duration;
+
+    historyData.push({correct,time:duration});
+    current++;
+
+    checkMeta();
+
+    if(!nivelado){
+        loadQuestion();
+    }else{
+        finish();
+    }
+}
+
+function undo(){
+    if(historyData.length===0 || !started) return;
+    let last=historyData.pop();
+    totalActiveTime-=last.time;
+    current--;
+    nivelado=false;
+    loadQuestion();
+}
+
+function checkMeta(){
+    let windowSize=Math.min(B,historyData.length);
+    let lastWindow=historyData.slice(-windowSize);
+    let correctCount=lastWindow.filter(q=>q.correct).length;
+    if(correctCount>=A) nivelado=true;
+}
+
+function finish(){
+    clearInterval(chronoInterval);
+
+    let totalQ=historyData.length;
+    let correctTotal=historyData.filter(q=>q.correct).length;
+    let wrongTotal=totalQ-correctTotal;
+    let avg=totalActiveTime/totalQ;
+    let totalBruto=Date.now()-sessionStart;
+
+    document.getElementById("container").style.display="none";
+    document.getElementById("result").style.display="flex";
+
+    document.getElementById("stats").innerHTML=`
+        <div class="statBlock">
+            <div class="statTitle">META</div>
+            <div class="statValue">${A}/${B}</div>
+        </div>
+        <div class="statBlock">
+            <div class="statTitle">QUESTÕES</div>
+            <div class="statValue">${totalQ}</div>
+        </div>
+        <div class="statBlock">
+            <div class="statTitle">ACERTOS</div>
+            <div class="statValue">${correctTotal}</div>
+        </div>
+        <div class="statBlock">
+            <div class="statTitle">ERROS</div>
+            <div class="statValue">${wrongTotal}</div>
+        </div>
+        <div class="statBlock">
+            <div class="statTitle">TEMPO TOTAL</div>
+            <div class="statValue">${formatTime(totalBruto)}</div>
+        </div>
+        <div class="statBlock">
+            <div class="statTitle">MÉDIA</div>
+            <div class="statValue">${formatTime(avg)}</div>
+        </div>
+    `;
+
+    renderHistory();
+}
+
+function renderHistory(){
+    let container=document.getElementById("historyResult");
+    container.innerHTML="";
+    historyData.forEach((item,index)=>{
+        let card=document.createElement("div");
+        card.className="historyCard";
+
+        let square=document.createElement("div");
+        square.className="historySquare "+(item.correct?"correct":"wrong");
+
+        let q=document.createElement("div");
+        q.className="historyIndex";
+        q.innerText="Q"+(index+1);
+
+        let t=document.createElement("div");
+        t.className="historyTime";
+        t.innerText=formatTime(item.time);
+
+        card.appendChild(square);
+        card.appendChild(q);
+        card.appendChild(t);
+        container.appendChild(card);
+    });
+}
+
+function restart(){
+    location.reload();
+}
+
+function cancel(){
+    if(confirm("Cancelar nivelamento?")){
+        location.reload();
+    }
+}
+</script>
+
+</body>
+</html>

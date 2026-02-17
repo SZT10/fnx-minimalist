@@ -67,11 +67,6 @@ header h1{
     gap:15px;
 }
 
-#chrono{
-    font-size:14px;
-    letter-spacing:2px;
-}
-
 #metaConfig{
     display:flex;
     align-items:center;
@@ -97,6 +92,10 @@ header h1{
     font-size:12px;
     letter-spacing:1px;
     transition:0.2s;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:0;
 }
 
 #startBtn:hover{
@@ -104,13 +103,48 @@ header h1{
     color:white;
 }
 
+#chrono{
+    font-size:14px;
+    letter-spacing:2px;
+}
+
+#pauseBtn{
+    width:80px;
+    height:38px;
+    border:1px solid #222;
+    background:transparent;
+    cursor:pointer;
+    font-size:12px;
+    letter-spacing:1px;
+    transition:0.2s;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:0;
+    margin-left:10px;
+}
+
+#pauseBtn:hover{
+    background:#111;
+    color:white;
+}
+
 #questionBox{
     flex:1;
     display:flex;
+    flex-direction:column;
     align-items:center;
     justify-content:center;
     font-size:28px;
     text-align:center;
+}
+
+#correctionHint{
+    font-size:12px;
+    letter-spacing:1px;
+    opacity:0.6;
+    margin-top:15px;
+    min-height:20px;
 }
 
 #controls{
@@ -131,13 +165,18 @@ button{
     transition:0.2s;
 }
 
-button:hover{
+button:hover:not(:disabled){
     background:#111;
     color:white;
 }
 
-/* RESULTADO */
+button:disabled{
+    opacity:0.3;
+    cursor:not-allowed;
+    pointer-events:none;
+}
 
+/* RESULTADO */
 #result{
     position:fixed;
     inset:0;
@@ -150,7 +189,7 @@ button:hover{
 
 #stats{
     display:grid;
-    grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
     gap:25px;
     font-size:14px;
 }
@@ -159,12 +198,22 @@ button:hover{
     display:flex;
     flex-direction:column;
     gap:6px;
+    border-left:2px solid #eee;
+    padding-left:12px;
 }
 
 .statTitle{
     font-size:11px;
     letter-spacing:2px;
     opacity:0.6;
+    display:flex;
+    align-items:center;
+    gap:6px;
+}
+
+.statIcon{
+    font-size:14px;
+    opacity:0.8;
 }
 
 .statValue{
@@ -172,7 +221,6 @@ button:hover{
 }
 
 /* HISTÓRICO */
-
 #historyLegend{
     display:flex;
     gap:20px;
@@ -198,7 +246,7 @@ button:hover{
 
 #historyResult{
     display:grid;
-    grid-template-columns:repeat(auto-fill,minmax(70px,1fr));
+    grid-template-columns:repeat(auto-fill,minmax(100px,1fr));
     gap:15px;
     margin-top:20px;
 }
@@ -233,24 +281,25 @@ button:hover{
 }
 
 .historyTime{
-    font-size:10px;
-    opacity:0.6;
+    font-size:9px;
+    opacity:0.7;
+    text-align:center;
+    line-height:1.2;
 }
 
 /* FOOTER */
-
 footer{
     text-align:center;
     padding:15px;
     font-size:11px;
     letter-spacing:2px;
     opacity:0.6;
+    margin-top:auto; /* empurra para o final se houver espaço */
+    background:#f2f2f2;
 }
 
 /* RESPONSIVO */
-
 @media(max-width:768px){
-
     #container{
         padding:30px 20px;
         min-height:auto;
@@ -269,8 +318,16 @@ footer{
         flex-direction:column;
         align-items:center;
     }
-}
 
+    .topBar{
+        flex-direction:column;
+        align-items:flex-start;
+    }
+
+    footer{
+        margin-top:20px;
+    }
+}
 </style>
 </head>
 
@@ -289,16 +346,23 @@ META:
 <input id="metaInput" value="4/5">
 <button id="startBtn" onclick="startSession()">INICIAR</button>
 </div>
-<div id="chrono">0s</div>
+<div style="display:flex; align-items:center;">
+<span id="chrono" style="display:none;">0s</span>
+<button id="pauseBtn" style="display:none;" onclick="togglePause()">PAUSAR</button>
+</div>
 </div>
 
-<div id="questionBox">Clique em INICIAR</div>
+<div id="questionBox">
+    <div id="questionText">Clique em INICIAR</div>
+    <div id="correctionHint"></div>
+</div>
 
-<div id="controls">
-    <button onclick="answer(true)">CORRETA</button>
-    <button onclick="answer(false)">ERRADA</button>
-    <button onclick="undo()">DESFAZER</button>
-    <button onclick="cancel()">CANCELAR</button>
+<div id="controls" style="display:none;">
+    <button id="correctBtn" onclick="answer(true)">CORRETA</button>
+    <button id="wrongBtn" onclick="answer(false)">ERRADA</button>
+    <button id="concludeBtn" style="display:none;" onclick="concludeCorrection()">CONCLUIR</button>
+    <button id="undoBtn" onclick="undo()">DESFAZER</button>
+    <button id="cancelBtn" onclick="cancel()">CANCELAR</button>
 </div>
 
 </div>
@@ -330,29 +394,66 @@ SISTEMA DE NIVELAMENTO — MINIMAL PERFORMANCE
 </footer>
 
 <script>
-let questions=[];
+let questions = [];
 for(let i=1;i<=1000;i++){
     questions.push("Questão "+i);
 }
 
-let current=0;
+let current = 0;
 let questionStart;
 let sessionStart;
-let totalActiveTime=0;
-let historyData=[];
-let A=0;
-let B=0;
-let nivelado=false;
+let totalActiveTime = 0;
+let totalPausedTime = 0;
+let paused = false;
+let pauseStart;
+
+let historyData = [];
+let correctionMode = false;
+let correctionStart;
+
+let A = 0, B = 0;
+let nivelado = false;
 let chronoInterval;
-let started=false;
+let started = false;
+
+// elementos DOM
+const metaInput = document.getElementById('metaInput');
+const startBtn = document.getElementById('startBtn');
+const chronoEl = document.getElementById('chrono');
+const pauseBtn = document.getElementById('pauseBtn');
+const controls = document.getElementById('controls');
+const correctBtn = document.getElementById('correctBtn');
+const wrongBtn = document.getElementById('wrongBtn');
+const concludeBtn = document.getElementById('concludeBtn');
+const undoBtn = document.getElementById('undoBtn');
+const cancelBtn = document.getElementById('cancelBtn');
+const questionText = document.getElementById('questionText');
+const correctionHint = document.getElementById('correctionHint');
+const container = document.getElementById('container');
+const resultDiv = document.getElementById('result');
 
 function formatTime(ms){
-    let s=Math.floor(ms/1000);
-    let m=Math.floor(s/60);
-    let h=Math.floor(m/60);
-    if(h>0) return h+"h "+(m%60)+"m "+(s%60)+"s";
-    if(m>0) return m+"m "+(s%60)+"s";
-    return s+"s";
+    let s = Math.floor(ms / 1000);
+    let m = Math.floor(s / 60);
+    let h = Math.floor(m / 60);
+    if(h > 0) return h + "h " + (m % 60) + "m " + (s % 60) + "s";
+    if(m > 0) return m + "m " + (s % 60) + "s";
+    return s + "s";
+}
+
+function parseMeta(){
+    let value = metaInput.value.trim();
+    let parts = value.split("/");
+    if(parts.length !== 2) return false;
+
+    let a = parseInt(parts[0]);
+    let b = parseInt(parts[1]);
+
+    if(isNaN(a) || isNaN(b) || a <= 0 || b <= 0 || a > b) return false;
+
+    A = a;
+    B = b;
+    return true;
 }
 
 function startSession(){
@@ -363,111 +464,219 @@ function startSession(){
         return;
     }
 
-    document.getElementById("metaInput").disabled=true;
-    document.getElementById("startBtn").disabled=true;
-    started=true;
+    metaInput.disabled = true;
+    startBtn.style.display = 'none';
 
-    sessionStart=Date.now();
-    chronoInterval=setInterval(updateChrono,1000);
+    chronoEl.style.display = 'inline';
+    pauseBtn.style.display = 'inline';
+    controls.style.display = 'flex';
+
+    started = true;
+    sessionStart = Date.now();
+    totalPausedTime = 0;
+    paused = false;
+    pauseBtn.innerText = 'PAUSAR';
+
+    // inicia o cronômetro
+    chronoInterval = setInterval(updateChrono, 1000);
     loadQuestion();
+    updateButtonsState(); // garante estado inicial dos botões
 }
 
 function updateChrono(){
-    let elapsed=Date.now()-sessionStart;
-    document.getElementById("chrono").innerText=formatTime(elapsed);
+    if(!started) return;
+    // só atualiza se não estiver pausado
+    if(!paused){
+        let now = Date.now();
+        let activeTime = now - sessionStart - totalPausedTime;
+        chronoEl.innerText = formatTime(activeTime);
+    }
 }
 
-function parseMeta(){
-    let value=document.getElementById("metaInput").value.trim();
-    let parts=value.split("/");
-    if(parts.length!==2) return false;
+function togglePause(){
+    if(!started) return;
 
-    let a=parseInt(parts[0]);
-    let b=parseInt(parts[1]);
+    if(paused){
+        // retomar: acumula o tempo pausado e reinicia o intervalo
+        totalPausedTime += (Date.now() - pauseStart);
+        paused = false;
+        pauseBtn.innerText = 'PAUSAR';
+        // reinicia o intervalo para voltar a atualizar
+        clearInterval(chronoInterval);
+        chronoInterval = setInterval(updateChrono, 1000);
+    } else {
+        // pausar: marca início da pausa e para o intervalo
+        pauseStart = Date.now();
+        paused = true;
+        pauseBtn.innerText = 'RETOMAR';
+        clearInterval(chronoInterval); // para a atualização visual
+    }
 
-    if(isNaN(a)||isNaN(b)||a<=0||b<=0||a>b) return false;
+    updateButtonsState(); // ajusta habilitação dos botões conforme estado
+}
 
-    A=a;
-    B=b;
-    return true;
+function updateButtonsState(){
+    // Primeiro, define visibilidade dos botões conforme modo de correção
+    if(correctionMode){
+        correctBtn.style.display = 'none';
+        wrongBtn.style.display = 'none';
+        concludeBtn.style.display = 'inline-block';
+    } else {
+        correctBtn.style.display = 'inline-block';
+        wrongBtn.style.display = 'inline-block';
+        concludeBtn.style.display = 'none';
+    }
+
+    // Depois, habilita/desabilita baseado no paused
+    const actionButtons = [correctBtn, wrongBtn, concludeBtn, undoBtn];
+    if(paused){
+        actionButtons.forEach(btn => btn.setAttribute('disabled', 'disabled'));
+    } else {
+        actionButtons.forEach(btn => btn.removeAttribute('disabled'));
+    }
+    // CancelBtn nunca é desabilitado
+    cancelBtn.removeAttribute('disabled');
 }
 
 function loadQuestion(){
-    questionStart=Date.now();
-    document.getElementById("questionBox").innerText=
-        "Q"+(current+1)+" — "+questions[current];
+    questionStart = Date.now();
+    questionText.innerText = "Q" + (current + 1) + " — " + questions[current];
+    correctionHint.innerText = '';
 }
 
 function answer(correct){
-    if(!started) return;
+    if(!started || paused || correctionMode) return;
 
-    let duration=Date.now()-questionStart;
-    totalActiveTime+=duration;
+    let responseTime = Date.now() - questionStart;
+    totalActiveTime += responseTime;
 
-    historyData.push({correct,time:duration});
+    if(correct){
+        historyData.push({
+            correct: true,
+            responseTime: responseTime,
+            correctionTime: 0
+        });
+        current++;
+        checkMeta();
+        if(!nivelado){
+            loadQuestion();
+        } else {
+            finish();
+        }
+    } else {
+        historyData.push({
+            correct: false,
+            responseTime: responseTime,
+            correctionTime: 0
+        });
+        correctionMode = true;
+        correctionStart = Date.now();
+        correctionHint.innerText = '✎ corrigindo — clique em CONCLUIR ao finalizar';
+        updateButtonsState(); // atualiza visibilidade dos botões
+    }
+}
+
+function concludeCorrection(){
+    if(!started || paused || !correctionMode) return;
+
+    let correctionTime = Date.now() - correctionStart;
+    totalActiveTime += correctionTime;
+
+    let last = historyData[historyData.length - 1];
+    last.correctionTime = correctionTime;
+
+    correctionMode = false;
     current++;
-
     checkMeta();
 
     if(!nivelado){
         loadQuestion();
-    }else{
+    } else {
         finish();
     }
+
+    updateButtonsState(); // restaura botões normais
 }
 
 function undo(){
-    if(historyData.length===0 || !started) return;
-    let last=historyData.pop();
-    totalActiveTime-=last.time;
+    if(!started || paused || historyData.length === 0) return;
+
+    let last = historyData.pop();
+    totalActiveTime -= (last.responseTime + (last.correctionTime || 0));
     current--;
-    nivelado=false;
+
+    if(correctionMode){
+        correctionMode = false;
+        correctionHint.innerText = '';
+    }
+
+    nivelado = false;
     loadQuestion();
+    updateButtonsState();
 }
 
 function checkMeta(){
-    let windowSize=Math.min(B,historyData.length);
-    let lastWindow=historyData.slice(-windowSize);
-    let correctCount=lastWindow.filter(q=>q.correct).length;
-    if(correctCount>=A) nivelado=true;
+    let windowSize = Math.min(B, historyData.length);
+    let lastWindow = historyData.slice(-windowSize);
+    let correctCount = lastWindow.filter(q => q.correct).length;
+    if(correctCount >= A) nivelado = true;
 }
 
 function finish(){
     clearInterval(chronoInterval);
+    started = false;
 
-    let totalQ=historyData.length;
-    let correctTotal=historyData.filter(q=>q.correct).length;
-    let wrongTotal=totalQ-correctTotal;
-    let avg=totalActiveTime/totalQ;
-    let totalBruto=Date.now()-sessionStart;
+    let totalQ = historyData.length;
+    let correctTotal = historyData.filter(q => q.correct).length;
+    let wrongTotal = totalQ - correctTotal;
 
-    document.getElementById("container").style.display="none";
-    document.getElementById("result").style.display="flex";
+    let totalResponseTime = historyData.reduce((acc, q) => acc + q.responseTime, 0);
+    let totalCorrectionTime = historyData.reduce((acc, q) => acc + (q.correctionTime || 0), 0);
+    let totalBruto = Date.now() - sessionStart;
 
-    document.getElementById("stats").innerHTML=`
+    container.style.display = 'none';
+    resultDiv.style.display = 'flex';
+
+    document.getElementById('stats').innerHTML = `
         <div class="statBlock">
-            <div class="statTitle">META</div>
+            <div class="statTitle"><span class="statIcon">◉</span> META</div>
             <div class="statValue">${A}/${B}</div>
         </div>
         <div class="statBlock">
-            <div class="statTitle">QUESTÕES</div>
+            <div class="statTitle"><span class="statIcon">◆</span> QUESTÕES</div>
             <div class="statValue">${totalQ}</div>
         </div>
         <div class="statBlock">
-            <div class="statTitle">ACERTOS</div>
+            <div class="statTitle"><span class="statIcon">✓</span> ACERTOS</div>
             <div class="statValue">${correctTotal}</div>
         </div>
         <div class="statBlock">
-            <div class="statTitle">ERROS</div>
+            <div class="statTitle"><span class="statIcon">✗</span> ERROS</div>
             <div class="statValue">${wrongTotal}</div>
         </div>
         <div class="statBlock">
-            <div class="statTitle">TEMPO TOTAL</div>
+            <div class="statTitle"><span class="statIcon">⏱️</span> TEMPO RESPONDENDO</div>
+            <div class="statValue">${formatTime(totalResponseTime)}</div>
+        </div>
+        <div class="statBlock">
+            <div class="statTitle"><span class="statIcon">✎</span> TEMPO CORRIGINDO</div>
+            <div class="statValue">${formatTime(totalCorrectionTime)}</div>
+        </div>
+        <div class="statBlock">
+            <div class="statTitle"><span class="statIcon">⏸️</span> TEMPO PAUSADO</div>
+            <div class="statValue">${formatTime(totalPausedTime)}</div>
+        </div>
+        <div class="statBlock">
+            <div class="statTitle"><span class="statIcon">⚫</span> TEMPO TOTAL ATIVO</div>
+            <div class="statValue">${formatTime(totalActiveTime)}</div>
+        </div>
+        <div class="statBlock">
+            <div class="statTitle"><span class="statIcon">◷</span> TEMPO DECORRIDO (BRUTO)</div>
             <div class="statValue">${formatTime(totalBruto)}</div>
         </div>
         <div class="statBlock">
-            <div class="statTitle">MÉDIA</div>
-            <div class="statValue">${formatTime(avg)}</div>
+            <div class="statTitle"><span class="statIcon">⌀</span> MÉDIA POR QUESTÃO (ATIVO)</div>
+            <div class="statValue">${formatTime(totalActiveTime / totalQ)}</div>
         </div>
     `;
 
@@ -475,22 +684,26 @@ function finish(){
 }
 
 function renderHistory(){
-    let container=document.getElementById("historyResult");
-    container.innerHTML="";
-    historyData.forEach((item,index)=>{
-        let card=document.createElement("div");
-        card.className="historyCard";
+    let container = document.getElementById('historyResult');
+    container.innerHTML = '';
+    historyData.forEach((item, index) => {
+        let card = document.createElement('div');
+        card.className = 'historyCard';
 
-        let square=document.createElement("div");
-        square.className="historySquare "+(item.correct?"correct":"wrong");
+        let square = document.createElement('div');
+        square.className = 'historySquare ' + (item.correct ? 'correct' : 'wrong');
 
-        let q=document.createElement("div");
-        q.className="historyIndex";
-        q.innerText="Q"+(index+1);
+        let q = document.createElement('div');
+        q.className = 'historyIndex';
+        q.innerText = 'Q' + (index + 1);
 
-        let t=document.createElement("div");
-        t.className="historyTime";
-        t.innerText=formatTime(item.time);
+        let t = document.createElement('div');
+        t.className = 'historyTime';
+        if(item.correct){
+            t.innerText = formatTime(item.responseTime);
+        } else {
+            t.innerText = `R:${formatTime(item.responseTime)} / C:${formatTime(item.correctionTime)}`;
+        }
 
         card.appendChild(square);
         card.appendChild(q);
@@ -504,7 +717,7 @@ function restart(){
 }
 
 function cancel(){
-    if(confirm("Cancelar nivelamento?")){
+    if(confirm('Cancelar nivelamento?')){
         location.reload();
     }
 }
